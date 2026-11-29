@@ -1,36 +1,60 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# ZAOKI — Frontend (Next.js)
 
-## Getting Started
+> Anciennement « Congo Emploi ». Le nom ZAOKI reste à valider juridiquement (OAPI, DANPI) avant adoption définitive.
 
-First, run the development server:
+Interface web de la plateforme ZAOKI, branchée sur l'API Laravel `congo-emploi-backend` (`/api/v1`).
+
+- Next.js 16 (App Router) · React 19 · TypeScript · Tailwind CSS 4 · lucide-react
+- Authentification par jeton Bearer Sanctum (stocké dans `localStorage`)
+- Pages publiques rendues côté serveur (SEO), espaces connectés rendus côté client
+
+## Démarrage
 
 ```bash
-npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
+cp .env.example .env.local   # ajuster l'URL de l'API si besoin
+npm install
+npm run dev                  # http://localhost:3000
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+L'API doit tourner (`php artisan serve` dans le backend) et autoriser `http://localhost:3000`
+(`CORS_ALLOWED_ORIGINS` / `FRONTEND_URL` dans le `.env` du backend).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+Comptes de démo (seed local) : `candidat@demo.cg`, `recruteur@demo.cg`, `moderateur@demo.cg` — mot de passe `password`.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## Pages
 
-## Learn More
+| Zone | Routes |
+|---|---|
+| Public | `/`, `/tarifs` (formules de `GET /plans`, repli statique si l'API est indisponible), `/confiance` (vérification, modération, données), `/offres` (recherche + filtres), `/emplois/[ville]`, `/offres/type/[type]`, `/offres/secteur/[secteur]` (pages d'atterrissage), `/offres/[slug]` (410 → offres similaires), `/entreprises/[slug]`, `/recruteurs` |
+| Compte | `/connexion`, `/inscription`, `/mot-de-passe-oublie`, `/reinitialiser-mot-de-passe`, `/verifier-email`, `/notifications`, `/compte` (informations, mot de passe, déconnexion de tous les appareils, export des données, préférences e-mail, suppression) |
+| Candidat | `/candidat`, `/candidat/candidatures[/id]`, `/candidat/favoris`, `/candidat/profil` (+ expériences, formations, langues, certifications), `/candidat/cv` |
+| Recruteur | `/recruteur`, `/recruteur/offres`, `/recruteur/offres/nouvelle`, `/recruteur/offres/[id]`, `/recruteur/offres/[id]/candidatures` (+ gestion des entretiens), `/recruteur/candidats`, `/recruteur/entreprise` (+ équipe, justificatifs requis), `/recruteur/abonnement` (formule, quotas, souscription, factures) + `/recruteur/abonnement/factures/[id]` (imprimable / PDF) |
+| Modération / Admin | `/admin`, `/admin/offres`, `/admin/entreprises` (+ dérogation), `/admin/signalements`, `/admin/utilisateurs`, `/admin/abonnements` (factures : encaissement / annulation, abonnements : activation / renouvellement, formules), `/admin/referentiels`, `/admin/journal` — menu filtré selon les permissions |
 
-To learn more about Next.js, take a look at the following resources:
+Les chemins `/reinitialiser-mot-de-passe`, `/verifier-email`, `/candidat/candidatures/{id}` et
+`/recruteur/offres/{id}[/candidatures]` correspondent aux liens envoyés par e-mail par le backend.
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+## Structure
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+```
+src/lib/api.ts          Client HTTP (erreurs 422 → ApiError.field()), téléchargements privés, can(user, permission)
+src/lib/types.ts        Types alignés sur app/Http/Resources du backend
+src/lib/use-api.ts      Hooks de chargement + cache des référentiels
+src/components/         UI (ui.tsx), en-tête, cartes d'offres, formulaires, coquille des espaces
+src/app/                Pages (App Router)
+```
 
-## Deploy on Vercel
+## Référencement (SEO)
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Le SEO est calculé par le backend (`App\Services\SeoService`) et appliqué ici, rendu côté serveur :
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+- bloc `seo` de `GET /jobs`, `/jobs/{slug}`, `/companies/{slug}` → `title`, `description`, `canonical`, `robots`,
+  Open Graph, Twitter (`seoMetadata()` dans `src/lib/seo.tsx`) et JSON-LD JobPosting / Organization / BreadcrumbList ;
+- pages d'atterrissage par ville, type et secteur (URL de `config/congo.php` → `seo.paths`) ; `/offres?city=x` redirige
+  (308) vers `/emplois/x` ; recherche libre et filtres combinés en `noindex` ;
+- offre clôturée (410) : page « offre clôturée » + offres similaires, en `noindex` ;
+- `/sitemap.xml` relaie `GET /api/v1/sitemap.xml` ; `robots.txt` exclut les espaces privés, aussi marqués `noindex` ;
+- images de partage générées (`opengraph-image.tsx`, une par offre), icônes, manifest, JSON-LD WebSite + recherche ;
+- descriptions en HTML limité (liste blanche du backend), re-nettoyées à l'affichage (`components/rich-text.tsx`).
+
+En production : `NEXT_PUBLIC_SITE_URL` (frontend) et `FRONTEND_URL` (backend) doivent valoir le domaine public.
