@@ -35,6 +35,7 @@ export function JobForm({ companies, initial, onSaved }: Props) {
     salary_currency: initial?.salary?.currency ?? "XAF",
     salary_period: initial?.salary?.period ?? "month",
     positions: initial?.positions?.toString() ?? "1",
+    max_applications: initial?.max_applications?.toString() ?? "",
     expires_at: initial?.expires_at?.slice(0, 10) ?? "",
   });
   const [skills, setSkills] = useState<Reference[]>(initial?.skills ?? []);
@@ -68,6 +69,7 @@ export function JobForm({ companies, initial, onSaved }: Props) {
       salary_currency: f.salary_currency,
       salary_period: f.salary_min || f.salary_max ? f.salary_period : null,
       positions: n(f.positions) ?? 1,
+      max_applications: n(f.max_applications),
       expires_at: s(f.expires_at),
       skills: skills.map((k) => k.name),
     };
@@ -186,6 +188,9 @@ export function JobForm({ companies, initial, onSaved }: Props) {
           </Field>
           <Field label="Nombre de postes" error={err("positions")}>
             <Input type="number" min={1} max={500} value={f.positions} onChange={(e) => set("positions", e.target.value)} />
+          </Field>
+          <Field label="Candidatures maximum" hint="Vide = illimité. L'offre devient « complète » une fois ce nombre atteint." error={err("max_applications")}>
+            <Input type="number" min={1} max={100000} value={f.max_applications} onChange={(e) => set("max_applications", e.target.value)} />
           </Field>
           <Field label="Date limite" hint="Sinon fixée selon votre plan" className="sm:col-span-2" error={err("expires_at")}>
             <Input type="date" value={f.expires_at} onChange={(e) => set("expires_at", e.target.value)} />

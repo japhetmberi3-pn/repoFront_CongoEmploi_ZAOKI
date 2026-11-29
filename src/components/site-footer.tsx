@@ -46,7 +46,6 @@ export function SiteFooter() {
           <h4 className="mb-3 text-sm font-semibold text-white">Recruteurs</h4>
           <ul className="space-y-2 text-sm">
             <li><Link className="hover:text-white" href="/recruteurs">Pourquoi ZAOKI</Link></li>
-            <li><Link className="hover:text-white" href="/tarifs">Tarifs</Link></li>
             <li><Link className="hover:text-white" href="/inscription?type=recruiter">Publier une offre</Link></li>
             <li><Link className="hover:text-white" href="/connexion">Espace recruteur</Link></li>
           </ul>

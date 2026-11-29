@@ -58,3 +58,20 @@ Le SEO est calculé par le backend (`App\Services\SeoService`) et appliqué ici,
 - descriptions en HTML limité (liste blanche du backend), re-nettoyées à l'affichage (`components/rich-text.tsx`).
 
 En production : `NEXT_PUBLIC_SITE_URL` (frontend) et `FRONTEND_URL` (backend) doivent valoir le domaine public.
+
+## Connexion avec Google
+
+Bouton « Continuer avec Google » sur `/connexion` et `/inscription` (`components/google-auth-button.tsx`, Google Identity
+Services). Le jeton d'identité Google est envoyé à `POST /api/v1/auth/google`, qui le vérifie et renvoie le jeton ZAOKI
+habituel ; à la première connexion, l'utilisateur choisit candidat / recruteur et accepte les conditions.
+
+Mise en route :
+
+1. [Google Cloud Console](https://console.cloud.google.com/apis/credentials) → « Créer des identifiants » → « ID client OAuth »
+   → type **Application Web** (configurer l'écran de consentement si demandé).
+2. **Origines JavaScript autorisées** : `http://localhost:3000` (et `http://localhost`), puis le domaine de production.
+   Aucune URI de redirection n'est nécessaire.
+3. Copier l'identifiant (`….apps.googleusercontent.com`) dans `NEXT_PUBLIC_GOOGLE_CLIENT_ID` (`.env.local`) **et**
+   `GOOGLE_CLIENT_ID` (`.env` du backend), puis redémarrer les deux serveurs.
+
+Tant que l'identifiant est vide, le bouton n'apparaît pas.

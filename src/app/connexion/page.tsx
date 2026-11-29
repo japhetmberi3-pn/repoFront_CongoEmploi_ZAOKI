@@ -4,8 +4,8 @@ import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
 import { api, ApiError, safeNext } from "@/lib/api";
-import type { Me } from "@/lib/types";
-import { AuthLayout } from "@/components/auth-layout";
+import { AuthLayout, AuthSwitch } from "@/components/auth-layout";
+import { GoogleAuthButton, OrSeparator } from "@/components/google-auth-button";
 import { homeFor, useAuth } from "@/components/auth-provider";
 import { Alert, Button, Field, Input } from "@/components/ui";
 
@@ -23,12 +23,12 @@ function LoginForm() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api<{ token: string; user: Me }>("/auth/login", {
+      await api("/auth/login", {
         method: "POST",
         body: { email, password, device_name: "web" },
         token: null,
       });
-      const me = await login(res.token);
+      const me = await login();
       router.push(safeNext(params.get("next")) ?? (me ? homeFor(me) : "/"));
     } catch (err) {
       setError(err as ApiError);
@@ -37,6 +37,7 @@ function LoginForm() {
   };
 
   return (
+    <div className="space-y-5">
     <form onSubmit={submit} className="space-y-5">
       {params.get("session") === "expiree" && !error && (
         <Alert tone="amber">Votre session a expiré (par sécurité, au bout de 30 jours). Reconnectez-vous pour continuer.</Alert>
@@ -56,13 +57,15 @@ function LoginForm() {
       <Button type="submit" size="lg" className="w-full" loading={loading}>
         Se connecter
       </Button>
-      <p className="text-center text-sm text-ink/60">
-        Pas encore de compte ?{" "}
-        <Link href={`/inscription${params.get("next") ? `?next=${encodeURIComponent(params.get("next")!)}` : ""}`} className="font-semibold text-brand-700 hover:underline">
-          Inscrivez-vous gratuitement
-        </Link>
-      </p>
+      <OrSeparator />
+      <GoogleAuthButton label="signin_with" />
+      <AuthSwitch
+        question="Pas encore de compte ?"
+        href={`/inscription${params.get("next") ? `?next=${encodeURIComponent(params.get("next")!)}` : ""}`}
+        action="Inscrivez-vous gratuitement"
+      />
     </form>
+    </div>
   );
 }
 

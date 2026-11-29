@@ -1,28 +1,35 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useState } from "react";
-import { api, SESSION_EXPIRED_EVENT, TOKEN_KEY } from "@/lib/api";
+import { api, LEGACY_TOKEN_KEY, SESSION_EXPIRED_EVENT } from "@/lib/api";
 import { clearApiCache } from "@/lib/use-api";
 import type { Me } from "@/lib/types";
 
 type AuthState = {
   user: Me | null;
   loading: boolean;
+  /**
+   * Vrai une fois le profil confirmé par l'API pendant cette visite. Le profil mémorisé dans l'onglet
+   * (sessionStorage) peut être modifié à la main : il sert à l'affichage, jamais à décider d'un accès.
+   */
+  verified: boolean;
   /** Vrai si l'utilisateur a été déconnecté parce que son jeton a expiré. */
   sessionExpired: boolean;
-  login: (token: string) => Promise<Me | null>;
-  /** `remote: false` : jeton déjà révoqué côté serveur (ex. « tous les appareils »), pas d'appel à l'API. */
+  /** À appeler après une connexion réussie : le proxy /bff a déjà posé le cookie de session httpOnly. */
+  login: () => Promise<Me | null>;
+  /** Déconnexion (l'option `remote` est conservée pour compatibilité : le proxy efface toujours le cookie). */
   logout: (opts?: { remote?: boolean }) => Promise<void>;
   refresh: () => Promise<Me | null>;
 };
 
 const AuthContext = createContext<AuthState | null>(null);
 
-function readToken() {
+/** Le jeton ne vit plus dans le navigateur : on efface l'ancienne copie éventuelle (versions précédentes). */
+function forgetLegacyToken() {
   try {
-    return localStorage.getItem(TOKEN_KEY);
+    localStorage.removeItem(LEGACY_TOKEN_KEY);
   } catch {
-    return null;
+    /* stockage indisponible */
   }
 }
 
@@ -47,27 +54,14 @@ function writeCachedMe(me: Me | null) {
   }
 }
 
-function writeToken(token: string | null) {
-  try {
-    if (token) localStorage.setItem(TOKEN_KEY, token);
-    else localStorage.removeItem(TOKEN_KEY);
-  } catch {
-    /* stockage indisponible (navigation privée) */
-  }
-}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<Me | null>(null);
   const [loading, setLoading] = useState(true);
+  const [verified, setVerified] = useState(false);
   const [sessionExpired, setSessionExpired] = useState(false);
 
   const refresh = useCallback(async () => {
-    if (!readToken()) {
-      writeCachedMe(null);
-      setUser(null);
-      setLoading(false);
-      return null;
-    }
     // Affichage immédiat avec le profil mémorisé, puis confirmation par l'API
     const cached = readCachedMe();
     if (cached) {
@@ -78,14 +72,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const { data } = await api<{ data: Me }>("/me");
       writeCachedMe(data);
       setUser(data);
+      setVerified(true);
       return data;
     } catch (e) {
       // Erreur réseau passagère : on garde la session ; jeton refusé (401) : déconnexion
-      if ((e as { status?: number }).status === 0 && cached) return cached;
-      writeToken(null);
+      if ((e as { status?: number }).status === 0 && cached) {
+        // API momentanément injoignable : affichage avec le profil mémorisé (aucune donnée ne peut être chargée)
+        setVerified(true);
+        return cached;
+      }
+      // Pas de session (401) : visiteur non connecté
       writeCachedMe(null);
       clearApiCache();
       setUser(null);
+      setVerified(false);
       return null;
     } finally {
       setLoading(false);
@@ -93,7 +93,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   useEffect(() => {
-    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronisation initiale avec le jeton stocké
+    forgetLegacyToken();
+    // eslint-disable-next-line react-hooks/set-state-in-effect -- synchronisation initiale avec la session (cookie)
     refresh();
   }, [refresh]);
 
@@ -102,6 +103,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const onExpired = () => {
       writeCachedMe(null);
       clearApiCache();
+      setVerified(false);
       setUser((u) => {
         if (u) setSessionExpired(true);
         return null;
@@ -111,32 +113,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => window.removeEventListener(SESSION_EXPIRED_EVENT, onExpired);
   }, []);
 
-  const login = useCallback(
-    async (token: string) => {
-      writeToken(token);
-      setSessionExpired(false);
-      return refresh();
-    },
-    [refresh],
-  );
+  const login = useCallback(async () => {
+    setSessionExpired(false);
+    return refresh();
+  }, [refresh]);
 
-  const logout = useCallback(async ({ remote = true }: { remote?: boolean } = {}) => {
-    if (remote) {
-      try {
-        await api("/auth/logout", { method: "POST" });
-      } catch {
-        /* jeton déjà invalide */
-      }
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- signature conservée pour les appels existants
+  const logout = useCallback(async (_opts: { remote?: boolean } = {}) => {
+    // Toujours passer par le proxy : c'est lui qui efface le cookie httpOnly (inaccessible au JavaScript)
+    try {
+      await api("/auth/logout", { method: "POST" });
+    } catch {
+      /* session déjà révoquée : le proxy a effacé le cookie sur le 401 */
     }
-    writeToken(null);
     writeCachedMe(null);
     clearApiCache();
     setUser(null);
+    setVerified(false);
   }, []);
 
   const value = useMemo(
-    () => ({ user, loading, sessionExpired, login, logout, refresh }),
-    [user, loading, sessionExpired, login, logout, refresh],
+    () => ({ user, loading, verified, sessionExpired, login, logout, refresh }),
+    [user, loading, verified, sessionExpired, login, logout, refresh],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

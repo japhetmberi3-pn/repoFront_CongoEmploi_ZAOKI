@@ -153,7 +153,7 @@ function AccountInfo({ user }: { user: Me }) {
       <h2 className="mb-4 font-semibold">Informations du compte</h2>
       <form onSubmit={submit} className="grid gap-4 sm:grid-cols-2">
         <Field label="Nom affiché" error={error?.field("name")}><Input required minLength={2} value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} /></Field>
-        <Field label="Téléphone" error={error?.field("phone")}><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="+242 06 000 00 00" /></Field>
+        <Field label="Téléphone" error={error?.field("phone")}><Input type="tel" value={f.phone} onChange={(e) => setF({ ...f, phone: e.target.value })} placeholder="+242 XX XXX XX XX" /></Field>
         <Field
           label="Adresse e-mail"
           error={error?.field("email")}

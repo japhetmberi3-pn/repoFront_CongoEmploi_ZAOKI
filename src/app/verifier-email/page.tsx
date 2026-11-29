@@ -3,7 +3,7 @@
 import { useSearchParams } from "next/navigation";
 import { Suspense, useEffect, useState } from "react";
 import { CheckCircle2, XCircle } from "lucide-react";
-import { apiBaseUrl } from "@/lib/api";
+import { publicApiUrl } from "@/lib/api";
 import { useAuth } from "@/components/auth-provider";
 import { ButtonLink, Spinner } from "@/components/ui";
 
@@ -13,7 +13,7 @@ function Verify() {
   const [result, setState] = useState<{ ok: boolean; message: string } | null>(null);
   const url = params.get("url");
   // Le lien signé doit pointer vers notre API, jamais vers un domaine tiers
-  const valid = !!url && url.startsWith(apiBaseUrl());
+  const valid = !!url && url.startsWith(publicApiUrl() + "/");
   const state = valid ? result : { ok: false, message: "Lien de vérification invalide." };
 
   useEffect(() => {

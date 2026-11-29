@@ -154,7 +154,8 @@ export const REPORTABLE_LABELS: Record<string, string> = {
 export const ACCOUNT_STATUS_LABELS: Record<string, string> = {
   active: "Actif",
   suspended: "Suspendu",
-  locked: "Verrouillé",
+  locked: "Verrouillé (1 min)",
+  blocked: "Bloqué (trop de tentatives)",
 };
 
 export const ROLE_LABELS: Record<string, string> = {

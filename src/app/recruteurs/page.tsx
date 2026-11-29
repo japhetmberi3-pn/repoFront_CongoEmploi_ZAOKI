@@ -42,7 +42,7 @@ export default function RecruitersPage() {
           </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <ButtonLink href="/inscription?type=recruiter" variant="sun" size="lg">Créer mon compte recruteur</ButtonLink>
-            <ButtonLink href="/tarifs" size="lg" variant="ghost" className="text-white ring-1 ring-white/25 hover:bg-white/10 hover:text-white">Voir les tarifs</ButtonLink>
+            <ButtonLink href="/tarifs" size="lg" variant="ghost" className="text-white ring-1 ring-white/25 hover:bg-white/10 hover:text-white">Découvrir nos formules</ButtonLink>
             <ButtonLink href="/connexion" size="lg" variant="ghost" className="text-white hover:bg-white/10 hover:text-white">
               J&apos;ai déjà un compte
             </ButtonLink>

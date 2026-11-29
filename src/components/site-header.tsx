@@ -4,7 +4,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import clsx from "clsx";
-import { Bell, Briefcase, ChevronDown, LayoutDashboard, LogOut, Menu, Settings, X } from "lucide-react";
+import { Bell, Briefcase, ChevronDown, CreditCard, LayoutDashboard, LogOut, Menu, Settings, X } from "lucide-react";
 import { Logo } from "./logo";
 import { homeFor, useAuth } from "./auth-provider";
 import { Avatar, ButtonLink } from "./ui";
@@ -14,7 +14,6 @@ const NAV = [
   { href: "/offres/type/internship", label: "Stages" },
   { href: "/offres/type/first_job", label: "Premier emploi" },
   { href: "/recruteurs", label: "Recruteurs" },
-  { href: "/tarifs", label: "Tarifs" },
 ];
 
 export function SiteHeader() {
@@ -107,9 +106,14 @@ export function SiteHeader() {
                       </MenuLink>
                     )}
                     {user.capabilities.is_recruiter && (
-                      <MenuLink href="/recruteur" icon={<Briefcase className="size-4" />}>
-                        Espace recruteur
-                      </MenuLink>
+                      <>
+                        <MenuLink href="/recruteur" icon={<Briefcase className="size-4" />}>
+                          Espace recruteur
+                        </MenuLink>
+                        <MenuLink href="/tarifs" icon={<CreditCard className="size-4" />}>
+                          Formules et tarifs
+                        </MenuLink>
+                      </>
                     )}
                     {(user.capabilities.is_admin || user.capabilities.is_moderator) && (
                       <MenuLink href="/admin" icon={<LayoutDashboard className="size-4" />}>

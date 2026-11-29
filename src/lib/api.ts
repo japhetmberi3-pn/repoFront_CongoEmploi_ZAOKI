@@ -1,13 +1,23 @@
 // Client HTTP minimal pour l'API ZAOKI (/api/v1), utilisable côté serveur et navigateur.
+//
+// Navigateur : tous les appels passent par le proxy same-origin /bff (src/app/bff), qui ajoute le jeton
+// conservé dans un cookie httpOnly. Le code JavaScript ne voit jamais le jeton : une faille XSS ne peut pas le voler.
+// Serveur (pages publiques rendues par Next) : appel direct à l'API, sans jeton.
 
-const PUBLIC_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8000/api/v1";
+const PUBLIC_URL = process.env.NEXT_PUBLIC_API_URL ?? "http://127.0.0.1:8001/api/v1";
 
 export function apiBaseUrl(): string {
   if (typeof window === "undefined") return process.env.API_URL ?? PUBLIC_URL;
+  return "/bff";
+}
+
+/** URL publique de l'API (liens signés envoyés par e-mail, ex. vérification d'adresse). */
+export function publicApiUrl(): string {
   return PUBLIC_URL;
 }
 
-export const TOKEN_KEY = "ce_token";
+/** Ancienne clé de stockage du jeton (avant le cookie httpOnly) : effacée au chargement. */
+export const LEGACY_TOKEN_KEY = "ce_token";
 
 /** Événement émis après une écriture réussie : invalide le cache des données (use-api). */
 export const MUTATION_EVENT = "ce:mutation";
@@ -18,11 +28,14 @@ export const SESSION_EXPIRED_EVENT = "ce:session-expired";
 export class ApiError extends Error {
   status: number;
   errors: Record<string, string[]>;
+  /** Corps complet de la réponse d'erreur (indications : attempts_left, retry_after, blocked, full…). */
+  data: Record<string, unknown>;
 
-  constructor(status: number, message: string, errors: Record<string, string[]> = {}) {
+  constructor(status: number, message: string, errors: Record<string, string[]> = {}, data: Record<string, unknown> = {}) {
     super(message);
     this.status = status;
     this.errors = errors;
+    this.data = data;
   }
 
   /** Premier message d'erreur pour un champ de formulaire. */
@@ -31,25 +44,27 @@ export class ApiError extends Error {
   }
 }
 
-export function getToken(): string | null {
-  if (typeof window === "undefined") return null;
-  try {
-    return window.localStorage.getItem(TOKEN_KEY);
-  } catch {
-    return null;
-  }
-}
-
 type Options = Omit<RequestInit, "body"> & {
   body?: unknown;
+  /** Hérité : ignoré (le jeton vit dans un cookie httpOnly géré par /bff). `null` = appel public. */
   token?: string | null;
   query?: Record<string, string | number | boolean | undefined | null>;
 };
 
-export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
-  const { body, token = getToken(), query, headers, ...init } = opts;
+function absolute(base: string): string {
+  return typeof window === "undefined" ? base : new URL(base, window.location.origin).toString();
+}
 
-  const url = new URL(apiBaseUrl().replace(/\/$/, "") + path);
+/** En-têtes exigés par le proxy pour les écritures (protection CSRF). */
+function csrfHeaders(h: Headers, method: string) {
+  if (typeof window !== "undefined" && !["GET", "HEAD"].includes(method)) h.set("X-ZAOKI-CSRF", "1");
+}
+
+export async function api<T = unknown>(path: string, opts: Options = {}): Promise<T> {
+  // eslint-disable-next-line @typescript-eslint/no-unused-vars -- `token` conservé pour compatibilité des appels
+  const { body, token: _token, query, headers, ...init } = opts;
+
+  const url = new URL(absolute(apiBaseUrl()).replace(/\/$/, "") + path);
   if (query) {
     for (const [k, v] of Object.entries(query)) {
       if (v !== undefined && v !== null && v !== "") url.searchParams.set(k, String(v));
@@ -58,7 +73,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
 
   const h = new Headers(headers);
   h.set("Accept", "application/json");
-  if (token) h.set("Authorization", `Bearer ${token}`);
+  csrfHeaders(h, (init.method ?? "GET").toUpperCase());
 
   let payload: BodyInit | undefined;
   if (body instanceof FormData) {
@@ -70,7 +85,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
 
   let res: Response;
   try {
-    res = await fetch(url, { ...init, headers: h, body: payload });
+    res = await fetch(url, { ...init, headers: h, body: payload, credentials: "same-origin" });
   } catch {
     throw new ApiError(0, "Impossible de joindre le serveur ZAOKI. Vérifiez votre connexion.");
   }
@@ -82,13 +97,8 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
 
   const data = await res.json().catch(() => null);
 
-  // Jeton expiré ou révoqué : on l'oublie et on prévient l'application (déconnexion + retour à la connexion)
-  if (res.status === 401 && token && typeof window !== "undefined") {
-    try {
-      window.localStorage.removeItem(TOKEN_KEY);
-    } catch {
-      /* stockage indisponible */
-    }
+  // Session expirée ou révoquée (le proxy a effacé le cookie) : on prévient l'application
+  if (res.status === 401 && typeof window !== "undefined" && path !== "/me") {
     window.dispatchEvent(new Event(SESSION_EXPIRED_EVENT));
   }
 
@@ -104,7 +114,7 @@ export async function api<T = unknown>(path: string, opts: Options = {}): Promis
           : res.status === 404
             ? "Ressource introuvable."
             : "Une erreur est survenue.");
-    throw new ApiError(res.status, message, data?.errors ?? {});
+    throw new ApiError(res.status, message, data?.errors ?? {}, data ?? {});
   }
 
   return data as T;
@@ -122,9 +132,7 @@ export async function apiSafe<T>(path: string, opts: Options & { revalidate?: nu
 
 /** Téléchargement authentifié d'un fichier privé (CV, justificatif). */
 export async function downloadFile(path: string, filename: string) {
-  const res = await fetch(apiBaseUrl() + path, {
-    headers: { Authorization: `Bearer ${getToken()}`, Accept: "*/*" },
-  });
+  const res = await fetch(apiBaseUrl() + path, { headers: { Accept: "*/*" }, credentials: "same-origin" });
   if (!res.ok) throw new ApiError(res.status, "Téléchargement impossible.");
   const blob = await res.blob();
   const a = document.createElement("a");

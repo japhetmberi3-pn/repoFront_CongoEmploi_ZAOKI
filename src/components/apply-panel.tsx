@@ -25,8 +25,12 @@ export function ApplyPanel({ job }: { job: JobOffer }) {
   if (!job.is_open) {
     return (
       <Card className="p-6">
-        <h2 className="font-semibold">Candidatures closes</h2>
-        <p className="mt-1 text-sm text-ink/60">Cette offre n&apos;accepte plus de candidatures.</p>
+        <h2 className="font-semibold">{job.is_full ? "Offre complète" : "Candidatures closes"}</h2>
+        <p className="mt-1 text-sm text-ink/60">
+          {job.is_full
+            ? "Toutes les places de candidature ont été prises."
+            : <>Cette offre n&apos;accepte plus de candidatures.</>}
+        </p>
         <ButtonLink href="/offres" variant="secondary" className="mt-4 w-full">
           Voir d&apos;autres offres
         </ButtonLink>
@@ -73,6 +77,7 @@ function CandidateApply({ job }: { job: JobOffer }) {
   const [sending, setSending] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const [done, setDone] = useState<Application | null>(null);
+  const [full, setFull] = useState(false);
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
 
@@ -97,6 +102,8 @@ function CandidateApply({ job }: { job: JobOffer }) {
       });
       setDone(data);
     } catch (err) {
+      // 409 : un autre candidat a obtenu la dernière place au même moment
+      if ((err as ApiError).status === 409) setFull(true);
       setError(err as ApiError);
     } finally {
       setSending(false);
@@ -112,6 +119,20 @@ function CandidateApply({ job }: { job: JobOffer }) {
       setSaving(false);
     }
   };
+
+  if (full) {
+    return (
+      <Card className="p-6">
+        <h2 className="font-semibold">Offre complète</h2>
+        <p className="mt-1 text-sm text-ink/60">
+          Désolé, la dernière place vient d&apos;être prise par un autre candidat. Votre candidature n&apos;a pas été envoyée.
+        </p>
+        <ButtonLink href="/offres" variant="secondary" className="mt-4 w-full">
+          Voir d&apos;autres offres
+        </ButtonLink>
+      </Card>
+    );
+  }
 
   if (done) {
     return (

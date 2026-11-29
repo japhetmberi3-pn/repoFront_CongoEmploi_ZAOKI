@@ -76,6 +76,11 @@ export type JobOffer = {
   min_experience_years: number | null;
   salary: { min: number | null; max: number | null; currency: string; period: string | null } | null;
   positions: number;
+  /** Nombre maximum de candidatures (null = illimité) et places restantes. */
+  max_applications: number | null;
+  places_left: number | null;
+  is_full: boolean;
+  filled_at: string | null;
   skills?: Reference[];
   published_at: string | null;
   expires_at: string | null;

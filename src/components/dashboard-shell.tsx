@@ -14,7 +14,21 @@ import { Avatar, Spinner } from "./ui";
 export type NavItem = { href: string; label: string; icon: LucideIcon; exact?: boolean; show?: (user: Me) => boolean };
 
 /**
- * Coquille des espaces connectés : protège l'accès (rôle requis) et affiche la navigation latérale.
+ * Page de l'espace correspondant à l'URL : l'entrée de navigation dont le chemin est le plus long préfixe.
+ * Sert à appliquer sa condition `show` (permission) même quand l'URL est tapée directement dans le navigateur.
+ */
+function routeEntry(nav: NavItem[], pathname: string): NavItem | undefined {
+  return nav
+    .filter((n) => pathname === n.href || pathname.startsWith(n.href + "/"))
+    .sort((a, b) => b.href.length - a.href.length)[0];
+}
+
+/**
+ * Coquille des espaces connectés : protège l'accès et affiche la navigation latérale.
+ * - l'espace exige un rôle (`allow`) ; chaque page exige la permission de son entrée de menu (`show`) ;
+ * - la décision n'est prise qu'avec le profil confirmé par l'API (jamais le profil mémorisé, modifiable).
+ * La vraie barrière reste l'API, qui refuse toute donnée non autorisée (403) : ce contrôle évite
+ * d'afficher des pages auxquelles le compte n'a pas droit.
  */
 export function DashboardShell({
   title,
@@ -27,7 +41,7 @@ export function DashboardShell({
   allow: (user: Me) => boolean;
   children: React.ReactNode;
 }) {
-  const { user, loading, sessionExpired } = useAuth();
+  const { user, loading, verified, sessionExpired } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
 
@@ -37,7 +51,7 @@ export function DashboardShell({
     }
   }, [loading, user, router, pathname, sessionExpired]);
 
-  if (loading || !user) {
+  if (loading || !user || !verified) {
     return (
       <div className="grid min-h-[60vh] place-items-center">
         <Spinner className="size-8 text-brand-700" />
@@ -45,7 +59,9 @@ export function DashboardShell({
     );
   }
 
-  if (!allow(user)) {
+  const entry = routeEntry(nav, pathname);
+
+  if (!allow(user) || (entry?.show && !entry.show(user))) {
     return (
       <div className="mx-auto max-w-md px-4 py-24 text-center">
         <h1 className="font-display text-2xl font-semibold">Accès réservé</h1>

@@ -3,6 +3,7 @@ import { site } from "@/lib/site";
 
 // Espaces privés et pages de compte : inutiles (et parfois sensibles) pour les moteurs de recherche
 const PRIVATE = [
+  "/bff/",
   "/candidat",
   "/recruteur$", // l'espace recruteur, sans bloquer la page publique /recruteurs
   "/recruteur/",

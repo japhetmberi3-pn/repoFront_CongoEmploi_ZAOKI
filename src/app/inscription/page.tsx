@@ -1,14 +1,13 @@
 "use client";
 
-import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { Suspense, useState } from "react";
-import clsx from "clsx";
 import { Briefcase, UserRound } from "lucide-react";
 import { api, ApiError, safeNext } from "@/lib/api";
-import { AuthLayout } from "@/components/auth-layout";
+import { AuthLayout, AuthSwitch } from "@/components/auth-layout";
+import { GoogleAuthButton, OrSeparator } from "@/components/google-auth-button";
 import { useAuth } from "@/components/auth-provider";
-import { Alert, Button, Field, Input } from "@/components/ui";
+import { Alert, Button, Field, Input, Select } from "@/components/ui";
 
 type Form = {
   account_type: "candidate" | "recruiter";
@@ -47,12 +46,12 @@ function RegisterForm() {
     setLoading(true);
     setError(null);
     try {
-      const res = await api<{ token: string }>("/auth/register", {
+      await api("/auth/register", {
         method: "POST",
         body: { ...form, phone: form.phone || null, device_name: "web" },
         token: null,
       });
-      await login(res.token);
+      await login();
       const next = safeNext(params.get("next"));
       router.push(next ?? (form.account_type === "recruiter" ? "/recruteur/entreprise?bienvenue=1" : "/candidat/profil?bienvenue=1"));
     } catch (err) {
@@ -62,30 +61,26 @@ function RegisterForm() {
   };
 
   const types = [
-    { value: "candidate", icon: UserRound, title: "Je cherche un emploi", text: "Candidat, stagiaire, jeune diplômé" },
-    { value: "recruiter", icon: Briefcase, title: "Je recrute", text: "Entreprise, ONG, administration" },
+    { value: "candidate", icon: UserRound, label: "Candidat · emploi ou stage", hint: "Candidat, stagiaire, jeune diplômé : l'accès est gratuit." },
+    { value: "recruiter", icon: Briefcase, label: "Recruteur · je publie des offres", hint: "Entreprise, ONG ou administration : vous enregistrerez ensuite votre structure." },
   ] as const;
+  const current = types.find((t) => t.value === form.account_type)!;
 
   return (
-    <form onSubmit={submit} className="space-y-5">
-      <div className="grid grid-cols-2 gap-3">
-        {types.map(({ value, icon: Icon, title, text }) => (
-          <button
-            type="button"
-            key={value}
-            onClick={() => set("account_type", value)}
-            className={clsx(
-              "rounded-2xl p-4 text-left ring-1 transition",
-              form.account_type === value ? "bg-brand-50 ring-2 ring-brand-600" : "bg-white ring-black/10 hover:ring-black/20",
-            )}
-          >
-            <Icon className={clsx("size-5", form.account_type === value ? "text-brand-700" : "text-ink/40")} />
-            <p className="mt-2 text-sm font-semibold">{title}</p>
-            <p className="text-xs text-ink/55">{text}</p>
-          </button>
-        ))}
+    <div className="space-y-5">
+    <Field label="Je m'inscris en tant que" hint={current.hint} error={error?.field("account_type")}>
+      <div className="relative">
+        <current.icon className="pointer-events-none absolute left-4 top-1/2 size-[18px] -translate-y-1/2 text-brand-700" />
+        <Select
+          className="h-12 pl-12 text-[15px] font-medium"
+          value={form.account_type}
+          onChange={(e) => set("account_type", e.target.value as Form["account_type"])}
+        >
+          {types.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
+        </Select>
       </div>
-
+    </Field>
+    <form onSubmit={submit} className="space-y-5">
       {error && Object.keys(error.errors).length === 0 && <Alert>{error.message}</Alert>}
 
       <div className="grid gap-4 sm:grid-cols-2">
@@ -99,7 +94,7 @@ function RegisterForm() {
       <Field label="Adresse e-mail" error={error?.field("email")}>
         <Input type="email" required autoComplete="email" value={form.email} onChange={(e) => set("email", e.target.value)} />
       </Field>
-      <Field label="Téléphone" hint="Facultatif — ex. +242 06 123 45 67" error={error?.field("phone")}>
+      <Field label="Téléphone" hint="Facultatif — ex. +242 XX XXX XX XX" error={error?.field("phone")}>
         <Input type="tel" autoComplete="tel" value={form.phone} onChange={(e) => set("phone", e.target.value)} />
       </Field>
       <div className="grid gap-4 sm:grid-cols-2">
@@ -131,13 +126,15 @@ function RegisterForm() {
       <Button type="submit" size="lg" className="w-full" loading={loading}>
         Créer mon compte
       </Button>
-      <p className="text-center text-sm text-ink/60">
-        Déjà inscrit·e ?{" "}
-        <Link href="/connexion" className="font-semibold text-brand-700 hover:underline">
-          Se connecter
-        </Link>
-      </p>
+      <OrSeparator />
+      <GoogleAuthButton label="signup_with" defaultType={form.account_type} />
+      <AuthSwitch
+        question="Déjà inscrit·e ?"
+        href={`/connexion${params.get("next") ? `?next=${encodeURIComponent(params.get("next")!)}` : ""}`}
+        action="Se connecter"
+      />
     </form>
+    </div>
   );
 }
 

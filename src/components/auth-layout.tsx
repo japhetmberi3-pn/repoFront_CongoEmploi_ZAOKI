@@ -1,4 +1,5 @@
-import { BadgeCheck, Bell, ShieldCheck } from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, BadgeCheck, Bell, ShieldCheck } from "lucide-react";
 
 /** Mise en page en deux colonnes pour les écrans d'authentification. */
 export function AuthLayout({ title, subtitle, children }: { title: string; subtitle?: React.ReactNode; children: React.ReactNode }) {
@@ -25,6 +26,22 @@ export function AuthLayout({ title, subtitle, children }: { title: string; subti
           </div>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** Lien bien visible pour passer de la connexion à l'inscription (et inversement). */
+export function AuthSwitch({ question, href, action }: { question: string; href: string; action: string }) {
+  return (
+    <div className="mt-2 flex flex-wrap items-center justify-center gap-x-2 gap-y-1 rounded-2xl bg-white px-4 py-4 text-[15px] ring-1 ring-black/[0.08]">
+      <span className="text-ink/75">{question}</span>
+      <Link
+        href={href}
+        className="group inline-flex items-center gap-1 font-semibold text-brand-700 underline-offset-4 hover:text-brand-800 hover:underline"
+      >
+        {action}
+        <ArrowRight className="size-4 transition-transform group-hover:translate-x-0.5" />
+      </Link>
     </div>
   );
 }

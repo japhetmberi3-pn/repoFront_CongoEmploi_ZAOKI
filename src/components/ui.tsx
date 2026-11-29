@@ -103,11 +103,14 @@ export function Field({
   );
 }
 
+/** Hauteur par défaut, sauf si une hauteur (h-…) est fournie explicitement. */
+const height = (className: string | undefined, fallback: string) => (className && /(^|\s)h-/.test(className) ? undefined : fallback);
+
 export const Input = forwardRef<HTMLInputElement, React.InputHTMLAttributes<HTMLInputElement>>(function Input(
   { className, ...props },
   ref,
 ) {
-  return <input ref={ref} className={clsx(fieldBase, "h-11", className)} {...props} />;
+  return <input ref={ref} className={clsx(fieldBase, height(className, "h-11"), className)} {...props} />;
 });
 
 export const Textarea = forwardRef<HTMLTextAreaElement, React.TextareaHTMLAttributes<HTMLTextAreaElement>>(
@@ -121,7 +124,7 @@ export const Select = forwardRef<HTMLSelectElement, React.SelectHTMLAttributes<H
   ref,
 ) {
   return (
-    <select ref={ref} className={clsx(fieldBase, "h-11 pr-8", className)} {...props}>
+    <select ref={ref} className={clsx(fieldBase, "select-field", height(className, "h-11"), className)} {...props}>
       {children}
     </select>
   );
