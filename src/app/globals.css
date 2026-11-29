@@ -1,26 +1,136 @@
 @import "tailwindcss";
 
-:root {
-  --background: #ffffff;
-  --foreground: #171717;
-}
-
+/* Palette inspirée des couleurs du Congo : vert forêt, jaune soleil, rouge latérite */
 @theme inline {
-  --color-background: var(--background);
-  --color-foreground: var(--foreground);
-  --font-sans: var(--font-geist-sans);
-  --font-mono: var(--font-geist-mono);
+  --font-sans: var(--font-jakarta), ui-sans-serif, system-ui, sans-serif;
+  --font-display: var(--font-fraunces), ui-serif, Georgia, serif;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --background: #0a0a0a;
-    --foreground: #ededed;
+@theme {
+
+  /* Vert forêt profond et naturel (moins saturé que l'émeraude par défaut) */
+  --color-brand-50: #f1f5ef;
+  --color-brand-100: #dfe9da;
+  --color-brand-200: #c0d4b6;
+  --color-brand-300: #98b889;
+  --color-brand-400: #6f9761;
+  --color-brand-500: #527b45;
+  --color-brand-600: #3f6535;
+  --color-brand-700: #33532c;
+  --color-brand-800: #2a4425;
+  --color-brand-900: #223820;
+  --color-brand-950: #14220f;
+
+  --color-sun-300: #f3dc9b;
+  --color-sun-400: #ebc35c;
+  --color-sun-500: #d9a21b;
+
+  --color-clay-500: #c8553d;
+  --color-clay-600: #a9432e;
+
+  --color-ink: #1c2118;
+  --color-paper: #f6f4ee;
+
+  --color-whatsapp: #25d366;
+  --color-whatsapp-dark: #1da851;
+}
+
+@layer base {
+  html {
+    -webkit-font-smoothing: antialiased;
+    scroll-behavior: smooth;
+  }
+  body {
+    background: var(--color-paper);
+    color: var(--color-ink);
+  }
+  ::selection {
+    background: var(--color-sun-300);
   }
 }
 
-body {
-  background: var(--background);
-  color: var(--foreground);
-  font-family: Arial, Helvetica, sans-serif;
+/* Bande aux couleurs du drapeau (vert · jaune · rouge) */
+.flag-band {
+  background: linear-gradient(
+    90deg,
+    var(--color-brand-600) 0 33.33%,
+    var(--color-sun-500) 33.33% 66.66%,
+    var(--color-clay-500) 66.66% 100%
+  );
+}
+
+/* Contenu riche des descriptions d'offres (texte brut ou HTML simple) */
+.prose-job {
+  line-height: 1.75;
+  color: rgb(28 33 24 / 0.85);
+}
+/* Descriptions en HTML (liste blanche du backend) */
+.prose-html :where(p, ul, ol, blockquote) + :where(p, ul, ol, blockquote, h3, h4) {
+  margin-top: 1rem;
+}
+.prose-html :where(h3, h4) {
+  margin-top: 1.5rem;
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.prose-html h3 {
+  font-size: 1.125rem;
+}
+.prose-html ul {
+  list-style: disc;
+  padding-left: 1.25rem;
+}
+.prose-html ol {
+  list-style: decimal;
+  padding-left: 1.25rem;
+}
+.prose-html li + li {
+  margin-top: 0.25rem;
+}
+.prose-html strong,
+.prose-html b {
+  font-weight: 600;
+  color: var(--color-ink);
+}
+.prose-html blockquote {
+  border-left: 3px solid var(--color-sun-500);
+  padding-left: 1rem;
+  font-style: italic;
+}
+.prose-job p + p {
+  margin-top: 1rem;
+}
+
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.animate-fade-up {
+  animation: fade-up 0.5s ease-out both;
+}
+
+/* Impression d'une facture : seul le document est imprimé */
+@media print {
+  header,
+  footer,
+  aside,
+  nav,
+  .print\:hidden,
+  a[aria-label="Nous écrire sur WhatsApp"] {
+    display: none !important;
+  }
+  body {
+    background: white;
+  }
+  .invoice-sheet {
+    box-shadow: none;
+    border: 0;
+    padding: 0;
+  }
 }
